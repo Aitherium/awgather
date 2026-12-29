@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1",
+  "name": "awgather",
+  "description": "Community events that live in your calendar and your Discord at once.",
+  "url": "https://aitherium.github.io/awgather/",
+  "repository": "https://github.com/Aitherium/awgather",
+  "kind": "tool",
+  "status": "public",
+  "adopt": "Schedule one voice-channel hangout, let people RSVP, and read back who was reminded and who came.",
+  "pairs_with": [
+    "awdiscord",
+    "awrise",
+    "awrelay"
+  ],
+  "includes": [],
+  "speaks_to": null,
+  "generated_at": "2026-12-29T19:59:40Z"
+}

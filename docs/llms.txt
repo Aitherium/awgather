@@ -1,0 +1,29 @@
+# awgather
+
+> Community events that live in your calendar and your Discord at once.
+
+A community event lives in three places that never agree: the Discord event, somebody's calendar, and a pinned message. Moving the time in one leaves the others wrong, nobody gets reminded unless they set it up themselves, and afterwards nobody knows who actually showed up.
+
+## Install
+
+```
+pip install awgather
+```
+
+## Use it in 30 seconds
+
+Schedule one voice-channel hangout, let people RSVP, and read back who was reminded and who came.
+
+## Composes with
+
+- [awdiscord](https://aitherium.github.io/awdiscord/) — Put any agent on Discord as a real bot, with an operator in the loop.
+- [awrise](https://aitherium.github.io/awrise/) — Wake an agent on a schedule, let it do one thing, and put it back to sleep.
+- [awrelay](https://aitherium.github.io/awrelay/) — Portable agent messaging — findings, alerts, coordination.
+
+## Where it lives
+
+- Repo: https://github.com/Aitherium/awgather
+- Docs: https://aitherium.github.io/awgather/
+- Manifest (keys + the one-line adoption story): https://aitherium.github.io/awgather/aither-manifest.json
+
+Everything Aitherium, in one file for agents: https://aitherium.com/llms.txt

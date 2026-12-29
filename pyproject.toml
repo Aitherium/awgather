@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=45", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "awgather"
+version = "0.1.0"
+description = "Community events that live in your calendar and your Discord at once: RSVP once, get reminded, see who came."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{name = "Aither World", email = "dev@aitherium.com"}]
+license = {text = "MIT"}
+
+[project.optional-dependencies]
+discord = ["awdiscord>=0.6.0"]
+
+[project.scripts]
+awgather = "awgather.cli:main"
+
+[project.urls]
+Homepage = "https://aitherium.github.io/awgather/"
+Repository = "https://github.com/Aitherium/awgather"
+Documentation = "https://aitherium.github.io/awgather/"
+Issues = "https://github.com/Aitherium/awgather/issues"
+
+[tool.setuptools]
+packages = ["awgather"]
