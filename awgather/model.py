@@ -107,7 +107,12 @@ class Event:
     @classmethod
     def from_dict(cls, data: dict) -> "Event":
         data = dict(data)
-        rsvps = {k: Rsvp(**v) for k, v in (data.pop("rsvps", None) or {}).items()}
+        rsvp_known = set(Rsvp.__dataclass_fields__)
+        rsvps = {
+            k: Rsvp(**{rk: rv for rk, rv in v.items() if rk in rsvp_known})
+            for k, v in (data.pop("rsvps", None) or {}).items()
+            if isinstance(v, dict)
+        }
         known = set(cls.__dataclass_fields__)
         ev = cls(**{k: v for k, v in data.items() if k in known})
         ev.rsvps = rsvps
@@ -159,7 +164,14 @@ class EventStore:
         except ValueError as exc:
             # A corrupt store is LOUD: overwriting it would drop every RSVP.
             raise RuntimeError(f"awgather store {self.path} is not JSON: {exc}") from exc
-        return {k: Event.from_dict(v) for k, v in (raw.get("events") or {}).items()}
+        if not isinstance(raw, dict):
+            raise RuntimeError(f"awgather store {self.path} is not a JSON object")
+        raw_events = raw.get("events")
+        if raw_events is None:
+            return {}
+        if not isinstance(raw_events, dict):
+            raise RuntimeError(f"awgather store {self.path} has non-object events table")
+        return {k: Event.from_dict(v) for k, v in raw_events.items() if isinstance(v, dict)}
 
     def _write(self, events: Dict[str, Event]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

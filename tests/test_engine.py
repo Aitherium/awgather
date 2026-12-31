@@ -249,3 +249,54 @@ def test_two_processes_never_lose_each_others_writes(tmp_path):
         proc.join(60)
     assert all(proc.exitcode == 0 for proc in procs)
     assert len(EventStore(p).get("gth_000000000001").rsvps) == 50
+
+
+def test_create_refuses_empty_title(world):
+    g = world[0]
+    with pytest.raises(ValueError, match="title"):
+        g.create("   ", utc_iso(START), utc_iso(START + timedelta(hours=1)), guild="g", channel="vc")
+
+
+def test_adopt_calendar_event_defaults_missing_end_to_one_hour_and_skips_bad_dates(world):
+    g, d, cal, *_ = world
+    cal.rows["ev_bad0000000000001"] = {
+        "id": "ev_bad0000000000001", "title": "Bad", "start_at": "not-a-date",
+        "description": "#gather", "calendar_id": cal.calendar_id,
+    }
+    cal.rows["ev_good000000000002"] = {
+        "id": "ev_good000000000002", "title": "No End", "start_at": utc_iso(START),
+        "description": "#gather", "calendar_id": cal.calendar_id,
+    }
+    moved = g.sync("g")
+    assert len(moved["imported"]) == 1
+    ev = g.store.find(calendar_event_id="ev_good000000000002")
+    assert ev is not None
+    assert ev.end_dt == ev.start_dt + timedelta(hours=1)
+
+
+def test_platform_genesis_contract_and_mcp_guard(monkeypatch):
+    monkeypatch.delenv("AWGATHER_GENESIS_URL", raising=False)
+    monkeypatch.delenv("AWDISCORD_GENESIS_URL", raising=False)
+    monkeypatch.setenv("AITHER_GENESIS_URL", "https://genesis.example.com/")
+    cal = aitherium.PlatformCalendar(calendar_id="cal_0123456789abcdef", user_id="u1")
+    assert cal.base == "https://genesis.example.com"
+
+    monkeypatch.setenv("AITHER_INTERNAL_SECRET", "tok")
+    for bad in ("https://mcp.aitherium.com/v1/calendars", "https://gateway.aitherium.com/x",
+                "http://127.0.0.1:8182/x", "file:///etc/passwd"):
+        with pytest.raises(aitherium.PlatformError):
+            aitherium.call("GET", bad)
+
+
+def test_store_rejects_non_object_json_and_ignores_unknown_rsvp_fields(tmp_path):
+    p = tmp_path / "events.json"
+    p.write_text("[]", encoding="utf-8")
+    with pytest.raises(RuntimeError):
+        EventStore(p).all()
+
+    ev = Event.from_dict({
+        "id": "gth_000000000002", "title": "T", "start": utc_iso(START),
+        "end": utc_iso(START + timedelta(hours=1)),
+        "rsvps": {"u1": {"discord_id": "u1", "status": "going", "future_field": 123}},
+    })
+    assert ev.rsvps["u1"].status == "going"

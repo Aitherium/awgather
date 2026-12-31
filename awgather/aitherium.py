@@ -22,6 +22,7 @@ import re
 import ssl
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from functools import lru_cache
 from typing import Any, Callable, Dict, List, Optional
@@ -31,12 +32,26 @@ TAG_PREFIX = "awgather:"           # a calendar description line that names the 
 COMMUNITY_TAG = "#gather"          # a calendar event carrying this becomes a community event
 _CAL_RE = re.compile(r"^cal_[a-f0-9]{16}$")
 _EV_RE = re.compile(r"^ev_[a-f0-9]{16}$")
+_MCP_ONLY_HOSTS = frozenset({"mcp.aitherium.com", "gateway.aitherium.com"})
+_MAX_PLATFORM_BYTES = 4 * 1024 * 1024
 
 OPENER: List[Optional[Callable]] = [None]      # tests swap in a fake transport
 
 
 class PlatformError(Exception):
     pass
+
+
+def _validate_platform_url(url: str) -> str:
+    sp = urllib.parse.urlsplit((url or "").strip())
+    if sp.scheme.lower() not in ("http", "https"):
+        raise PlatformError(f"refused non-http(s) platform URL: {url!r}")
+    host = (sp.hostname or "").lower()
+    if host in _MCP_ONLY_HOSTS or sp.port == 8182:
+        raise PlatformError(
+            f"refused MCP-only endpoint {url!r}; set AWGATHER_GENESIS_URL or AITHER_GENESIS_URL"
+        )
+    return url
 
 
 @lru_cache(maxsize=4)
@@ -52,6 +67,7 @@ def _tls() -> ssl.SSLContext:
 
 def call(method: str, url: str, body: Any = None, headers: Optional[Dict[str, str]] = None,
          timeout: float = 15.0) -> Any:
+    _validate_platform_url(url)
     key = (os.getenv("AITHER_INTERNAL_SECRET") or "").strip()
     if not key:
         raise PlatformError("AITHER_INTERNAL_SECRET unset")
@@ -66,13 +82,21 @@ def call(method: str, url: str, body: Any = None, headers: Optional[Dict[str, st
     opener = OPENER[0] or urllib.request.urlopen
     try:
         with opener(req, timeout=timeout, context=_tls()) as resp:
-            raw = resp.read()
+            try:
+                raw = resp.read(_MAX_PLATFORM_BYTES + 1)
+            except TypeError:
+                raw = resp.read()
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")[:200]
+        detail = exc.read(1024).decode("utf-8", "replace")[:200]
         raise PlatformError(f"HTTP {exc.code} {detail}") from exc
     except (urllib.error.URLError, OSError) as exc:
         raise PlatformError(f"unreachable ({getattr(exc, 'reason', exc)})") from exc
-    return json.loads(raw or b"null")
+    if len(raw) > _MAX_PLATFORM_BYTES:
+        raise PlatformError("platform response exceeded 4 MiB limit")
+    try:
+        return json.loads(raw or b"null")
+    except ValueError as exc:
+        raise PlatformError(f"invalid JSON from platform: {exc}") from exc
 
 
 def tag_line(event_id: str, link: str = "") -> str:
@@ -89,6 +113,7 @@ class PlatformCalendar:
     def __init__(self, base: str = "", calendar_id: str = "", user_id: str = ""):
         self.base = (base or os.getenv("AWGATHER_GENESIS_URL")
                      or os.getenv("AWDISCORD_GENESIS_URL")
+                     or os.getenv("AITHER_GENESIS_URL")
                      or "https://127.0.0.1:8001").rstrip("/")
         self.calendar_id = calendar_id or os.getenv("AWGATHER_CALENDAR_ID", "")
         self.user_id = user_id or os.getenv("AWGATHER_CALENDAR_USER", "")
