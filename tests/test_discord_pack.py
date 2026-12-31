@@ -25,6 +25,8 @@ from awgather.engine import Gather  # noqa: E402
 from awgather.model import EventStore  # noqa: E402
 
 PACK = _AITHEROS / "Library" / "packs" / "aitherium_gather"
+if not (PACK / "__init__.py").is_file():
+    pytest.skip(f"monorepo Discord pack not present at {PACK}", allow_module_level=True)
 GUILD, STAFF, MEMBER = "1561399233846972457", "1", "2"
 MANAGE_GUILD = str(1 << 5)
 

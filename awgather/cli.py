@@ -222,12 +222,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not getattr(a, "fn", None):
         p.print_help()
         return 2
-    if getattr(a, "description_file", ""):
-        with open(a.description_file, encoding="utf-8") as fh:
-            a.description = fh.read()
     try:
+        if getattr(a, "description_file", ""):
+            with open(a.description_file, encoding="utf-8") as fh:
+                a.description = fh.read()
         return int(a.fn(a))
-    except (ValueError, KeyError) as exc:
+    except (ValueError, KeyError, OSError, RestError, urllib.error.URLError) as exc:
         print(f"awgather: {exc}", file=sys.stderr)
         return 1
 

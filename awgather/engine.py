@@ -164,6 +164,8 @@ class Gather:
                description: str = "", tz: str = "UTC", created_by: str = "",
                announce_channel: str = "", workspace_id: str = "",
                source: str = "awgather") -> Event:
+        if not (title or "").strip():
+            raise ValueError("event title must not be empty")
         start_dt, end_dt = parse_iso(start), parse_iso(end)
         if end_dt <= start_dt:
             raise ValueError("the event must end after it starts")
@@ -331,8 +333,18 @@ class Gather:
             seen.add(ev.id)
             if ev.guild != guild or ev.status != "scheduled":
                 continue
-            start = utc_iso(parse_iso(str(row.get("start_at") or ev.start)))
-            end = utc_iso(parse_iso(str(row.get("end_at") or ev.end)))
+            try:
+                start_dt = parse_iso(str(row.get("start_at") or ev.start))
+                end_dt = parse_iso(str(row.get("end_at") or ev.end))
+            except ValueError as exc:
+                log.warning(
+                    "awgather: skipping calendar row %s with bad timestamp: %s", cal_id, exc
+                )
+                continue
+            if end_dt <= start_dt:
+                log.warning("awgather: skipping calendar row %s where end <= start", cal_id)
+                continue
+            start, end = utc_iso(start_dt), utc_iso(end_dt)
             title = str(row.get("title") or ev.title)[:100]
             if (start, end, title) != (ev.start, ev.end, ev.title):
                 def fn(e: Event, s: str = start, en: str = end, t: str = title) -> None:
@@ -356,9 +368,21 @@ class Gather:
         channel = self.default_channel
         if not channel or guild != self.calendar_guild:
             return ""                                 # nowhere (or not here) to hold it
+        raw_start = row.get("start_at")
+        if not raw_start:
+            return ""
+        try:
+            start_dt = parse_iso(str(raw_start))
+            raw_end = row.get("end_at")
+            end_dt = parse_iso(str(raw_end)) if raw_end else start_dt + timedelta(hours=1)
+        except ValueError as exc:
+            log.warning("awgather: skipping #gather row with bad timestamp: %s", exc)
+            return ""
+        if end_dt <= start_dt:
+            end_dt = start_dt + timedelta(hours=1)
         ev = Event(id=new_id(), title=str(row.get("title") or "Event")[:100],
-                   start=utc_iso(parse_iso(str(row["start_at"]))),
-                   end=utc_iso(parse_iso(str(row.get("end_at") or row["start_at"]))),
+                   start=utc_iso(start_dt),
+                   end=utc_iso(end_dt),
                    description=str(row.get("description") or "")
                    .replace(aitherium.COMMUNITY_TAG, "").strip(),
                    guild=guild, channel=channel, source="calendar",
